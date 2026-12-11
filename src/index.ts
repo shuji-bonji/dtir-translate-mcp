@@ -6,22 +6,18 @@
  * group(source言語)単位でまとめて呼ぶためコスト最小。translatable=false は不可触。
  *
  * エンジン選択（tool 引数 engine、なければ env で自動）:
- *  - 'deepl' : 要 env DEEPL_API_KEY
+ *  - 'deepl' : 要 env DEEPL_API_KEY。任意 DEEPL_API_URL（既定はキー末尾 ":fx" で Free/Pro を自動判定）
  *  - 'llm'   : 要 env LLM_MODEL（OpenAI 互換）。任意 LLM_BASE_URL / LLM_API_KEY / LLM_JSON_MODE
  *              例: クラウド = 既定 https://api.openai.com/v1、
  *                  ローカル = LLM_BASE_URL=http://localhost:11434/v1（Ollama）
+ *
+ * 接続先 URL はツール引数では受け取らない（env だけ）。engine.ts の注記を参照。
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import {
-  DeeplHttpTranslator,
-  LlmTranslator,
-  translateDtir,
-  type BatchLimits,
-  type Glossary,
-  type Translator,
-} from './translate.js';
+import { translateDtir, type BatchLimits, type Glossary } from './translate.js';
+import { makeTranslator } from './engine.js';
 import type { IRDocument } from '@shuji-bonji/doc-translation-ir';
 
 const server = new McpServer({ name: 'dtir-translate-mcp', version: '0.0.1' });
@@ -45,27 +41,6 @@ function resolveLimits(
   };
 }
 
-function makeTranslator(
-  engine: 'deepl' | 'llm',
-  apiUrl?: string,
-  glossary?: Glossary,
-): Translator {
-  if (engine === 'llm') {
-    const model = process.env.LLM_MODEL;
-    if (!model) throw new Error('engine=llm だが LLM_MODEL が未設定です');
-    return new LlmTranslator({
-      model,
-      baseUrl: process.env.LLM_BASE_URL,
-      apiKey: process.env.LLM_API_KEY,
-      jsonMode: process.env.LLM_JSON_MODE !== 'false',
-      glossary,
-    });
-  }
-  const key = process.env.DEEPL_API_KEY;
-  if (!key) throw new Error('engine=deepl だが DEEPL_API_KEY が未設定です');
-  return new DeeplHttpTranslator(key, apiUrl, glossary);
-}
-
 server.tool(
   'translate_dtir',
   'DTIR の translatable セグメントを翻訳し translation を充填する。group(source言語)単位で' +
@@ -77,7 +52,6 @@ server.tool(
       .enum(['deepl', 'llm'])
       .optional()
       .describe('翻訳エンジン（既定: LLM_MODEL があれば llm、なければ deepl）'),
-    apiUrl: z.string().optional().describe('DeepL API ベースURL（既定 https://api-free.deepl.com）'),
     glossaryJson: z
       .string()
       .optional()
@@ -111,7 +85,7 @@ server.tool(
       const glossary = args.glossaryJson
         ? (JSON.parse(args.glossaryJson) as Glossary)
         : undefined;
-      const translator = makeTranslator(engine, args.apiUrl, glossary);
+      const translator = makeTranslator(engine, glossary);
       const dtir = JSON.parse(args.dtirJson) as IRDocument;
       const { dtir: out, stats } = await translateDtir(dtir, translator, {
         targetLang: args.targetLang,
