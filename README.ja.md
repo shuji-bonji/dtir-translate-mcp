@@ -1,6 +1,6 @@
-**日本語** | [English](./README.en.md)
-
 # @shuji-bonji/dtir-translate-mcp
+
+[English](./README.md)
 
 DTIR の `translation`（と任意で `quality`）を埋める、パイプライン中央ステージの MCP サーバ。
 `dtir-ooxml-reader-mcp` と `dtir-ooxml-writer-mcp` の間に入る。
@@ -52,9 +52,11 @@ MCP tool `translate_dtir`（エンジンは DeepL かクラウド/ローカル L
 
 | engine            | 必要 env                    | 例                                                                         |
 | ----------------- | --------------------------- | -------------------------------------------------------------------------- |
-| `deepl`           | `DEEPL_API_KEY`             | —                                                                          |
+| `deepl`           | `DEEPL_API_KEY`             | 任意 `DEEPL_API_URL`（既定はキー末尾の `:fx` で Free / Pro を自動判定）    |
 | `llm`（クラウド） | `LLM_MODEL`                 | `LLM_MODEL=gpt-4o-mini`（既定 baseUrl=OpenAI, `LLM_API_KEY`）              |
 | `llm`（ローカル） | `LLM_MODEL`＋`LLM_BASE_URL` | `LLM_BASE_URL=http://localhost:11434/v1`（Ollama）, `LLM_MODEL=qwen2.5:7b` |
+
+接続先の URL は環境変数でだけ指定できます。ツールの引数では変えられません。引数で変えられると、API キーと翻訳する本文が、指定された任意の URL へ送られるためです。
 
 ## Translator 実装（差し替え可）
 
